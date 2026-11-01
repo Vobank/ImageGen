@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 r"""
-Скачивает модели генератора в кэш Hugging Face (~\.cache\huggingface).
+Скачивает модели генератора в папку из data_dir.txt (её выбирают в установщике),
+а без него — в стандартный кэш Hugging Face (~\.cache\huggingface).
 Основные модели app.py грузит с local_files_only=True — без этого шага они не найдутся.
 Запуск: venv\Scripts\python.exe download_models.py [--extra]
 Повторный запуск докачивает с того же места, уже скачанное не трогает.
@@ -10,6 +11,14 @@ import sys
 import time
 
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+
+# та же папка, что читает app.py — иначе он не найдёт скачанное
+_data_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data_dir.txt")
+if os.path.exists(_data_file):
+    _data = open(_data_file, encoding="utf-8-sig").read().strip()
+    if _data:
+        os.environ.setdefault("HF_HOME", os.path.join(_data, "huggingface"))
+        os.environ.setdefault("TORCH_HOME", os.path.join(_data, "torch"))
 
 from huggingface_hub import hf_hub_download, snapshot_download
 

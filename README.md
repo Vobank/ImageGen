@@ -27,7 +27,7 @@ A local image generator powered by Stable Diffusion XL for the RTX 5080 — text
 - Модели SDXL (~15 ГБ, качаются отдельно)
 
 ### Установка
-- `Установка.bat` — двойной клик, и он сам поставит всё: Python 3.12, PyTorch под твою линейку (RTX 40 или RTX 50), библиотеки, модели, по желанию Ollama. Повторный запуск докачает недостающее.
+- `Установка.bat` — двойной клик, и он сам поставит всё: Python 3.12, PyTorch под твою линейку (RTX 40 или RTX 50), библиотеки, модели, по желанию Ollama. Спросит, на какой диск класть модели (папка `ImageGen-data`). Повторный запуск докачает недостающее.
 
 ### Запуск
 - `Генератор картинок.bat` — запустит сервер и откроет интерфейс в браузере
@@ -51,7 +51,7 @@ A web app that generates images locally on your GPU (nothing goes to the cloud).
 - SDXL models (~15 GB, downloaded separately)
 
 ### Install
-- `Установка.bat` — double-click and it installs everything: Python 3.12, PyTorch for your GPU line (RTX 40 or RTX 50), libraries, models, optionally Ollama. Re-running resumes whatever is missing.
+- `Установка.bat` — double-click and it installs everything: Python 3.12, PyTorch for your GPU line (RTX 40 or RTX 50), libraries, models, optionally Ollama. Asks which drive to put the models on (`ImageGen-data` folder). Re-running resumes whatever is missing.
 
 ### Run
 - `Генератор картинок.bat` — starts the server and opens the UI in your browser

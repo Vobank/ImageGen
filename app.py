@@ -13,6 +13,14 @@ import threading
 # анти-фрагментация видеопамяти (важно на 16 ГБ, когда открыты игры/Zoom/браузер)
 os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 
+# папка с моделями, выбранная в установщике (data_dir.txt) — задаём до импорта torch/diffusers
+_data_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data_dir.txt")
+if os.path.exists(_data_file):
+    _data = open(_data_file, encoding="utf-8-sig").read().strip()
+    if _data:
+        os.environ.setdefault("HF_HOME", os.path.join(_data, "huggingface"))
+        os.environ.setdefault("TORCH_HOME", os.path.join(_data, "torch"))
+
 print("Запускаю генератор картинок... грузится движок, подожди ~15-30 сек.", flush=True)
 
 import torch

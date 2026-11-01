@@ -3,6 +3,7 @@
 # Запуск: двойной клик по «Установка.bat». Повторный запуск безопасен — докачает недостающее.
 param(
     [ValidateSet("", "40", "50")][string]$Gpu = "",   # можно задать сразу, без вопроса
+    [string]$Drive = "",                               # диск для моделей, напр. D
     [switch]$SkipModels
 )
 
@@ -66,7 +67,7 @@ function Get-PyVersion($exe, [string[]]$pre = @()) {
 function Find-Py312 {
     $found = @()
     if (Get-Command py -ErrorAction SilentlyContinue) { $found += Get-PyVersion "py" @("-3.12") }
-    foreach ($exe in @("$env:LOCALAPPDATA\Programs\Python\Python312\python.exe", "$env:ProgramFiles\Python312\python.exe", "python")) {
+    foreach ($exe in @((Join-Path $DataDir "python312\python.exe"), "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe", "$env:ProgramFiles\Python312\python.exe", "python")) {
         if (Get-Command $exe -ErrorAction SilentlyContinue) { $found += Get-PyVersion $exe }
     }
     foreach ($v in $found) { if ($v -like "3.12|*") { return $v.Split("|", 2)[1] } }
@@ -77,8 +78,9 @@ function Install-Python {
     $setup = Join-Path $env:TEMP "python-$PyVer-amd64.exe"
     Info "Скачиваю Python $PyVer..."
     Run "curl.exe" @("-L", "--fail", "--retry", "3", "-o", $setup, "https://www.python.org/ftp/python/$PyVer/python-$PyVer-amd64.exe") "Не удалось скачать Python"
-    Info "Устанавливаю Python $PyVer (только для текущего пользователя, PATH не трогаю)..."
-    $p = Start-Process $setup -ArgumentList "/quiet InstallAllUsers=0 Include_launcher=0 PrependPath=0 Include_test=0" -Wait -PassThru
+    $target = Join-Path $DataDir "python312"
+    Info "Устанавливаю Python $PyVer в $target (только для текущего пользователя, PATH не трогаю)..."
+    $p = Start-Process $setup -ArgumentList "/quiet InstallAllUsers=0 TargetDir=`"$target`" Include_launcher=0 PrependPath=0 Include_test=0" -Wait -PassThru
     if ($p.ExitCode -ne 0) { Fail "Установщик Python завершился с кодом $($p.ExitCode)" }
 }
 
@@ -93,6 +95,10 @@ function Install-Ollama {
     $cmd = Get-Command ollama -ErrorAction SilentlyContinue
     $exe = if ($cmd) { $cmd.Source } else { Join-Path $dir "ollama.exe" }
     if (-not (Test-Path $exe)) {
+        if (-not $env:OLLAMA_MODELS) {   # модели Ollama — тоже на выбранный диск (только при новой установке)
+            $env:OLLAMA_MODELS = Join-Path $DataDir "ollama"
+            [Environment]::SetEnvironmentVariable("OLLAMA_MODELS", $env:OLLAMA_MODELS, "User")
+        }
         $setup = Join-Path $env:TEMP "OllamaSetup.exe"
         Info "Скачиваю Ollama..."
         & curl.exe -L --fail --retry 3 -o $setup "https://ollama.com/download/OllamaSetup.exe"
@@ -154,12 +160,42 @@ if (-not $SkipModels) {
 }
 $wantOllama = Ask "Установить Ollama — «умное улучшение» промпта (~6 ГБ)?"
 
-# --- Место на диске: модели, Python и кэш pip живут в профиле, venv — в папке проекта ---
+# --- Диск для моделей и данных (venv всегда в папке проекта — его ищет «Генератор картинок.bat») ---
+$dataFile = Join-Path $Root "data_dir.txt"
+$prevData = if (Test-Path $dataFile) { (Get-Content $dataFile -Raw -Encoding UTF8).Trim() } else { "" }
+$rootDrive = (Split-Path $Root -Qualifier).ToUpper()
+$modelsGb = $(if ($SkipModels) { 0 } else { 15 }) + $(if ($extra) { 18 } else { 0 }) + $(if ($wantOllama) { 5 } else { 0 })
+if (-not $Drive) {
+    $disks = @(Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3" | Sort-Object DeviceID)
+    $default = if ($prevData) { (Split-Path $prevData -Qualifier).ToUpper() } else { $rootDrive }
+    Write-Host ""
+    Write-Host "На какой диск ставить модели и данные (~$($modelsGb + 4) ГБ)?"
+    for ($i = 0; $i -lt $disks.Count; $i++) {
+        $d = $disks[$i]
+        Write-Host ("  {0} - {1} {2} (свободно {3} ГБ)" -f ($i + 1), $d.DeviceID, $d.VolumeName, [math]::Floor($d.FreeSpace / 1GB))
+    }
+    while (-not $Drive) {
+        $a = "$(Read-Host "Введи номер [Enter = $default]")".Trim()
+        if (-not $a) { $Drive = $default }
+        elseif ($a -match '^\d+$' -and [int]$a -ge 1 -and [int]$a -le $disks.Count) { $Drive = $disks[[int]$a - 1].DeviceID }
+    }
+}
+$Drive = $Drive.TrimEnd(":", "\").ToUpper() + ":"
+if (-not (Test-Path "$Drive\")) { Fail "Диска $Drive нет" }
+$DataDir = if ($prevData -and (Split-Path $prevData -Qualifier) -eq $Drive) { $prevData } else { "$Drive\ImageGen-data" }
+if ($prevData -and $prevData -ne $DataDir) {
+    Warn "Раньше модели качались в $prevData — они останутся там, папку можно удалить вручную."
+}
+Info "Модели и данные: $DataDir"
+if ($rootDrive -ne $Drive) {
+    Warn "Окружение venv (~7 ГБ) всё равно будет в папке проекта на диске $rootDrive. Чтобы и оно было на $Drive — перенеси папку проекта туда и запусти установку оттуда."
+}
+
+# --- Место на диске ---
 $need = @{}
-$sysDrive = Split-Path $env:USERPROFILE -Qualifier
-$rootDrive = Split-Path $Root -Qualifier
-$need[$sysDrive] = 4 + $(if ($SkipModels) { 0 } else { 15 }) + $(if ($extra) { 18 } else { 0 }) + $(if ($wantOllama) { 6 } else { 0 })
-$need[$rootDrive] += 7
+$need[$Drive] = 4 + $modelsGb    # модели, Python, кэш pip
+$need[$rootDrive] += 7           # venv
+if ($wantOllama) { $need[(Split-Path $env:LOCALAPPDATA -Qualifier).ToUpper()] += 2 }   # сама программа Ollama
 foreach ($d in $need.Keys) {
     $free = [math]::Floor((Get-PSDrive $d.TrimEnd(":")).Free / 1GB)
     if ($free -lt $need[$d]) {
@@ -167,6 +203,15 @@ foreach ($d in $need.Keys) {
         if (-not (Ask "Продолжить всё равно?")) { exit 1 }
     }
 }
+
+# Всё тяжёлое — в $DataDir; app.py и download_models.py читают путь из data_dir.txt
+try {
+    New-Item -ItemType Directory -Force $DataDir | Out-Null
+    [IO.File]::WriteAllText($dataFile, $DataDir, (New-Object Text.UTF8Encoding $false))
+} catch { Fail "Не удалось создать папку $DataDir" }
+$env:HF_HOME = Join-Path $DataDir "huggingface"
+$env:TORCH_HOME = Join-Path $DataDir "torch"
+$env:PIP_CACHE_DIR = Join-Path $DataDir "pip-cache"
 
 # --- 1. Python 3.12 ---
 Step "1/6 Python 3.12"
@@ -237,4 +282,5 @@ try {
 
 Write-Host ""
 Write-Host "Готово! Запуск: $shortcut." -ForegroundColor Green
+Write-Host "Модели и данные лежат в $DataDir" -ForegroundColor Green
 Write-Host "Интерфейс сам откроется в браузере: http://localhost:5001" -ForegroundColor Green

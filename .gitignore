@@ -1,4 +1,5 @@
 venv/
+data_dir.txt
 .venv/
 env/
 __pycache__/
