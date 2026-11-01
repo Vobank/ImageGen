@@ -11,7 +11,6 @@ $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
 $Root = $PSScriptRoot
-$VenvPy = Join-Path $Root "venv\Scripts\python.exe"
 
 # Одна версия torch для обеих линеек, разная только сборка CUDA.
 # 2.11.0 — последняя версия, собранная под cu128 (её требуют RTX 50).
@@ -160,7 +159,7 @@ if (-not $SkipModels) {
 }
 $wantOllama = Ask "Установить Ollama — «умное улучшение» промпта (~6 ГБ)?"
 
-# --- Диск для моделей и данных (venv всегда в папке проекта — его ищет «Генератор картинок.bat») ---
+# --- Диск для всего тяжёлого: venv, модели, Python ---
 $dataFile = Join-Path $Root "data_dir.txt"
 $prevData = if (Test-Path $dataFile) { (Get-Content $dataFile -Raw -Encoding UTF8).Trim() } else { "" }
 $rootDrive = (Split-Path $Root -Qualifier).ToUpper()
@@ -169,7 +168,7 @@ if (-not $Drive) {
     $disks = @(Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3" | Sort-Object DeviceID)
     $default = if ($prevData) { (Split-Path $prevData -Qualifier).ToUpper() } else { $rootDrive }
     Write-Host ""
-    Write-Host "На какой диск ставить модели и данные (~$($modelsGb + 4) ГБ)?"
+    Write-Host "На какой диск ставить генератор: окружение, модели и данные (~$($modelsGb + 11) ГБ)?"
     for ($i = 0; $i -lt $disks.Count; $i++) {
         $d = $disks[$i]
         Write-Host ("  {0} - {1} {2} (свободно {3} ГБ)" -f ($i + 1), $d.DeviceID, $d.VolumeName, [math]::Floor($d.FreeSpace / 1GB))
@@ -186,15 +185,11 @@ $DataDir = if ($prevData -and (Split-Path $prevData -Qualifier) -eq $Drive) { $p
 if ($prevData -and $prevData -ne $DataDir) {
     Warn "Раньше модели качались в $prevData — они останутся там, папку можно удалить вручную."
 }
-Info "Модели и данные: $DataDir"
-if ($rootDrive -ne $Drive) {
-    Warn "Окружение venv (~7 ГБ) всё равно будет в папке проекта на диске $rootDrive. Чтобы и оно было на $Drive — перенеси папку проекта туда и запусти установку оттуда."
-}
+Info "Окружение, модели и данные: $DataDir"
 
 # --- Место на диске ---
 $need = @{}
-$need[$Drive] = 4 + $modelsGb    # модели, Python, кэш pip
-$need[$rootDrive] += 7           # venv
+$need[$Drive] = 11 + $modelsGb   # venv ~7, Python и кэш pip ~4, модели
 if ($wantOllama) { $need[(Split-Path $env:LOCALAPPDATA -Qualifier).ToUpper()] += 2 }   # сама программа Ollama
 foreach ($d in $need.Keys) {
     $free = [math]::Floor((Get-PSDrive $d.TrimEnd(":")).Free / 1GB)
@@ -204,7 +199,9 @@ foreach ($d in $need.Keys) {
     }
 }
 
-# Всё тяжёлое — в $DataDir; app.py и download_models.py читают путь из data_dir.txt
+# Всё тяжёлое — в $DataDir; путь из data_dir.txt читают «Генератор картинок.bat», app.py и download_models.py
+$VenvDir = Join-Path $DataDir "venv"
+$VenvPy = Join-Path $VenvDir "Scripts\python.exe"
 try {
     New-Item -ItemType Directory -Force $DataDir | Out-Null
     [IO.File]::WriteAllText($dataFile, $DataDir, (New-Object Text.UTF8Encoding $false))
@@ -223,17 +220,17 @@ if (-not $py) {
 }
 Info "Python: $py"
 
-# --- 2. Окружение venv в папке проекта (его ищет «Генератор картинок.bat») ---
+# --- 2. Окружение venv ---
 Step "2/6 Окружение venv"
 if (Test-Path $VenvPy) {
     $v = Get-PyVersion $VenvPy
     if ($v -notlike "3.12|*") {
         Warn "Старое окружение не подходит ($(if ($v) { $v.Split('|')[0] } else { 'сломано' })) — пересоздаю."
-        Remove-Item (Join-Path $Root "venv") -Recurse -Force
+        Remove-Item $VenvDir -Recurse -Force
     }
 }
 if (-not (Test-Path $VenvPy)) {
-    Run $py @("-m", "venv", (Join-Path $Root "venv")) "Не удалось создать окружение venv"
+    Run $py @("-m", "venv", $VenvDir) "Не удалось создать окружение venv"
 }
 Run $VenvPy @("-m", "pip", "install", "--upgrade", "pip") "Не удалось обновить pip"
 
@@ -269,6 +266,15 @@ if ($wantOllama) {
     else { Warn "Ollama не установилась — генератор работает и без неё, просто без «умного» промпта." }
 }
 
+# --- Старое окружение в папке проекта (от прошлых версий установщика) больше не нужно ---
+$oldVenv = Join-Path $Root "venv"
+if ((Test-Path $oldVenv) -and ((Resolve-Path $oldVenv).Path -ne (Resolve-Path $VenvDir).Path)) {
+    if (Ask "В папке проекта осталось старое окружение venv (~7 ГБ). Удалить?") {
+        try { Remove-Item $oldVenv -Recurse -Force; Info "Старое окружение удалено." }
+        catch { Warn "Не удалось удалить $oldVenv — удали папку вручную." }
+    }
+}
+
 # --- Ярлык на рабочем столе ---
 try {
     $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath("Desktop")) "Генератор картинок.lnk"))
@@ -282,5 +288,5 @@ try {
 
 Write-Host ""
 Write-Host "Готово! Запуск: $shortcut." -ForegroundColor Green
-Write-Host "Модели и данные лежат в $DataDir" -ForegroundColor Green
+Write-Host "Окружение, модели и данные лежат в $DataDir" -ForegroundColor Green
 Write-Host "Интерфейс сам откроется в браузере: http://localhost:5001" -ForegroundColor Green
