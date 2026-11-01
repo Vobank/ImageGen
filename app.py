@@ -34,7 +34,9 @@ def _ensure_ollama():
     for p in [os.path.expandvars(r"%LOCALAPPDATA%\Programs\Ollama\ollama app.exe")]:
         if os.path.exists(p):
             try:
-                env = dict(os.environ); env.setdefault("OLLAMA_MODELS", r"D:\Ollama\models")
+                env = dict(os.environ)
+                if os.path.isdir(r"D:\Ollama\models"):   # на других ПК этой папки нет — там стандартная
+                    env.setdefault("OLLAMA_MODELS", r"D:\Ollama\models")
                 subprocess.Popen([p], env=env, creationflags=getattr(subprocess, "DETACHED_PROCESS", 0))
                 for _ in range(20):
                     time.sleep(1)

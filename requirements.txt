@@ -1,5 +1,6 @@
-# PyTorch с CUDA ставится отдельно, под свою версию CUDA:
-#   pip install torch --index-url https://download.pytorch.org/whl/cu128
+# Проще всего — «Установка.bat»: поставит всё сам, включая PyTorch под RTX 40 / RTX 50.
+# Вручную PyTorch с CUDA ставится отдельно и ДО этого файла (cu128 — RTX 50, cu126 — RTX 40):
+#   pip install torch==2.11.0+cu128 torchvision==0.26.0+cu128 --index-url https://download.pytorch.org/whl/cu128
 torch
 diffusers
 transformers

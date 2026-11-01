@@ -23,11 +23,13 @@ A local image generator powered by Stable Diffusion XL for the RTX 5080 — text
 
 ### Требования
 - Windows 10/11, видеокарта NVIDIA (8+ ГБ VRAM, лучше больше)
-- Python 3.12, torch cu128 (под Blackwell/RTX 50xx)
-- Модели SDXL (качаются отдельно)
+- Python 3.12, torch 2.11 с CUDA: cu128 для RTX 50xx, cu126 для RTX 40xx
+- Модели SDXL (~15 ГБ, качаются отдельно)
+
+### Установка
+- `Установка.bat` — двойной клик, и он сам поставит всё: Python 3.12, PyTorch под твою линейку (RTX 40 или RTX 50), библиотеки, модели, по желанию Ollama. Повторный запуск докачает недостающее.
 
 ### Запуск
-- `pip install -r requirements.txt`
 - `Генератор картинок.bat` — запустит сервер и откроет интерфейс в браузере
 
 ---
@@ -45,11 +47,13 @@ A web app that generates images locally on your GPU (nothing goes to the cloud).
 
 ### Requirements
 - Windows 10/11, NVIDIA GPU (8+ GB VRAM, more is better)
-- Python 3.12, torch cu128 (for Blackwell / RTX 50xx)
-- SDXL models (downloaded separately)
+- Python 3.12, torch 2.11 with CUDA: cu128 for RTX 50xx, cu126 for RTX 40xx
+- SDXL models (~15 GB, downloaded separately)
+
+### Install
+- `Установка.bat` — double-click and it installs everything: Python 3.12, PyTorch for your GPU line (RTX 40 or RTX 50), libraries, models, optionally Ollama. Re-running resumes whatever is missing.
 
 ### Run
-- `pip install -r requirements.txt`
 - `Генератор картинок.bat` — starts the server and opens the UI in your browser
 
 ---
