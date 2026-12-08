@@ -23,9 +23,9 @@ if os.path.exists(_data_file):
 
 print("Запускаю генератор картинок... грузится движок, подожди ~15-30 сек.", flush=True)
 
-import torch
-import requests
-from flask import Flask, request, jsonify, send_file
+import torch  # noqa: E402  (HF_HOME and TORCH_HOME must be set before torch is imported)
+import requests  # noqa: E402  (HF_HOME and TORCH_HOME must be set before torch is imported)
+from flask import Flask, request, jsonify, send_file  # noqa: E402  (HF_HOME and TORCH_HOME must be set before torch is imported)
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(BASE, "images")
@@ -49,7 +49,8 @@ def _ensure_ollama():
                 for _ in range(20):
                     time.sleep(1)
                     try:
-                        requests.get("http://localhost:11434/api/tags", timeout=2); return
+                        requests.get("http://localhost:11434/api/tags", timeout=2)
+                        return
                     except Exception:
                         pass
             except Exception:
@@ -155,7 +156,8 @@ def _ensure(model_key):
         except Exception:
             pass
         try:
-            p.vae.enable_tiling(); p.vae.enable_slicing()    # меньше пик VRAM на декоде — не упасть по памяти
+            p.vae.enable_tiling()
+            p.vae.enable_slicing()  # меньше пик VRAM на декоде — не упасть по памяти
         except Exception:
             pass
         _txt = p
@@ -187,17 +189,24 @@ def _ensure_inpaint():
         return _inpaint
     from diffusers import StableDiffusionXLInpaintPipeline, DPMSolverMultistepScheduler
     # освобождаем видеопамять от обычной модели
-    _txt = None; _active = None
-    import gc; gc.collect()
-    try: torch.cuda.empty_cache()
-    except Exception: pass
+    _txt = None
+    _active = None
+    import gc
+    gc.collect()
+    try:
+        torch.cuda.empty_cache()
+    except Exception:
+        pass
     try:
         p = StableDiffusionXLInpaintPipeline.from_pretrained(
             INPAINT_ID, torch_dtype=torch.float16, variant="fp16",
             use_safetensors=True, local_files_only=True).to("cuda")
         p.scheduler = DPMSolverMultistepScheduler.from_config(p.scheduler.config, use_karras_sigmas=True)
-        try: p.vae.enable_tiling(); p.vae.enable_slicing()
-        except Exception: pass
+        try:
+            p.vae.enable_tiling()
+            p.vae.enable_slicing()
+        except Exception:
+            pass
         _inpaint = p
         return _inpaint
     except Exception:
@@ -333,7 +342,8 @@ def _build_negative(extra):
 def _refine_faces(pil_img):
     """Найти лица и перерисовать каждое отдельно в высоком разрешении — реалистичнее."""
     try:
-        import cv2, numpy as np
+        import cv2
+        import numpy as np
         arr = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
         cascade = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
         gray = cv2.cvtColor(arr, cv2.COLOR_BGR2GRAY)
@@ -379,7 +389,8 @@ def _hires(img, prompt, neg, scale=1.5, strength=0.3):
         c = _get_compel()
         if c is not None:
             try:
-                pe, pp = c(prompt); ne, npp = c(neg)
+                pe, pp = c(prompt)
+                ne, npp = c(neg)
                 pe, ne = c.pad_conditioning_tensors_to_same_length([pe, ne])
                 return pipe(prompt_embeds=pe, pooled_prompt_embeds=pp,
                             negative_prompt_embeds=ne, negative_pooled_prompt_embeds=npp,
@@ -646,13 +657,15 @@ if __name__ == "__main__":
         _log("  Первая картинка дольше (грузится модель). Окно не закрывай.")
         _log("=" * 50)
         threading.Thread(target=_ensure_ollama, daemon=True).start()   # для умного промпта
-        import webbrowser, time as _t
+        import webbrowser
+        import time as _t
         def _open():
             import urllib.request
             for _ in range(120):
                 try:
                     urllib.request.urlopen("http://localhost:5001/", timeout=1)
-                    webbrowser.open("http://localhost:5001"); return
+                    webbrowser.open("http://localhost:5001")
+                    return
                 except Exception:
                     _t.sleep(0.5)
         threading.Thread(target=_open, daemon=True).start()
