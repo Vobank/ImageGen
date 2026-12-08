@@ -20,3 +20,7 @@ jobs:
           ruff check .
       - name: Byte-compile all sources
         run: python -m compileall -q .
+      - name: "Tests (the local-page guard; no torch, no models)"
+        run: |
+          pip install pytest flask
+          python -m pytest tests -q
