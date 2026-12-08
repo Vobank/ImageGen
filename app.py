@@ -83,6 +83,9 @@ def _single_file_path(repo, filename):
     return hf_hub_download(repo_id=repo, filename=filename, local_files_only=True)
 
 app = Flask(__name__)
+import localguard  # noqa: E402  (refuses other web sites: CSRF and DNS rebinding)
+
+localguard.install(app)
 
 _txt = None
 _active = None            # какая модель сейчас загружена
