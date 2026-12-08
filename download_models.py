@@ -20,7 +20,7 @@ if os.path.exists(_data_file):
         os.environ.setdefault("HF_HOME", os.path.join(_data, "huggingface"))
         os.environ.setdefault("TORCH_HOME", os.path.join(_data, "torch"))
 
-from huggingface_hub import hf_hub_download, snapshot_download
+from huggingface_hub import hf_hub_download, snapshot_download  # noqa: E402  (HF_HOME and TORCH_HOME must be set before huggingface_hub is imported)
 
 # те же шаблоны, что берёт diffusers для from_single_file(config=...)
 CONFIG_PATTERNS = ["**/*.json", "*.json", "*.txt", "**/*.txt", "**/*.model"]
